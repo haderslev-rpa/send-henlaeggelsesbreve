@@ -349,13 +349,6 @@ async def behandel_page(
                 recorder=recorder,
             )
 
-            # Vælg DOCX som dokumentformat.
-            await vaelg_docx_format(
-                page=page,
-                dialog=dialog,
-                recorder=recorder,
-            )
-
             await gem_dokument_fra_skabelon(
                 page=page,
                 dialog=dialog,
