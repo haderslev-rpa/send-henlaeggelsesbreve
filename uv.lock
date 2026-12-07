@@ -560,7 +560,7 @@ dependencies = [
 [[package]]
 name = "q-insubiz"
 version = "0.1.0"
-source = { git = "https://github.com/haderslev-rpa/q-insubiz.git?branch=main#1f369c3fc8d546db7f041fec8434e7d861894daf" }
+source = { git = "https://github.com/haderslev-rpa/q-insubiz.git?branch=main#67f2c79d17cc66aa37f736d350ebd7c7d4c22585" }
 dependencies = [
     { name = "automation-server-client" },
     { name = "openpyxl" },
