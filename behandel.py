@@ -329,6 +329,13 @@ async def behandel_page(
             skade_id=skade_id,
         )
 
+        # Genoptagelse vurderes ud fra states ved kørslens start.
+        genoptaget_dokumentforloeb = (
+            _har_state(data=data, state=STATE_DOKUMENT_OPRETTET)
+            and _har_state(data=data, state=STATE_EASY_RAPPORT_OPRETTET)
+            and not _har_state(data=data, state=STATE_DIGITAL_POST_SENDT)
+        )
+
         # --------------------------------------------------
         # OPRET HENLÆGGELSESBREV
         # --------------------------------------------------
@@ -436,6 +443,9 @@ async def behandel_page(
                 skade_nr=skade_nr,
                 hoveddokument_navn=hoveddokument_navn,
                 bilag_navn=bilag_navn,
+                tillad_forskellige_oprettelsestidspunkter=(
+                    genoptaget_dokumentforloeb
+                ),
             )
 
             hoveddokument_navn = valgte_dokumenter[
@@ -497,6 +507,9 @@ async def behandel_page(
                 skade_id=skade_id,
                 hoveddokument_navn=hoveddokument_navn,
                 bilag_navn=bilag_navn,
+                tillad_forskellige_oprettelsestidspunkter=(
+                    genoptaget_dokumentforloeb
+                ),
             )
 
             try:
@@ -867,6 +880,7 @@ def _vaelg_dokumenter_til_digital_post(
     skade_nr: str,
     hoveddokument_navn: str,
     bilag_navn: str,
+    tillad_forskellige_oprettelsestidspunkter: bool = False,
 ) -> dict[str, Any]:
     """Vælger det nyeste sammenhørende dokumentpar til Digital Post.
 
@@ -976,6 +990,19 @@ def _vaelg_dokumenter_til_digital_post(
             f"Skade-id: {skade_id}."
         )
 
+    if tillad_forskellige_oprettelsestidspunkter:
+        if len(hoveddokumenter) != 1 or len(bilag) != 1:
+            raise WorkItemError(
+                "Genoptaget dokumentforløb kræver præcis ét PDF-hoveddokument "
+                "og ét PDF-bilag. "
+                f"Hoveddokumenter: {len(hoveddokumenter)}. "
+                f"Bilag: {len(bilag)}. Skade-id: {skade_id}."
+            )
+        logger.info(
+            "Genoptaget dokumentforløb: tidskontrol springes over "
+            "for ét entydigt dokumentpar. Skade-id: %s.", skade_id,
+        )
+
     dokumentpar: list[
         tuple[
             datetime,
@@ -1002,7 +1029,15 @@ def _vaelg_dokumenter_til_digital_post(
                 hoveddokument_oprettet - bilag_oprettet
             )
 
-            if tidsforskel > maksimal_tidsforskel:
+            if (
+                not tillad_forskellige_oprettelsestidspunkter
+                and tidsforskel > maksimal_tidsforskel
+            ):
+                continue
+
+            if _hent_dokument_id(dokument=hoveddokument) == _hent_dokument_id(
+                dokument=aktuelt_bilag
+            ):
                 continue
 
             dokumentpar.append(
@@ -1269,6 +1304,7 @@ def _valider_valgte_dokumenter_foer_afsendelse(
     skade_id: int,
     hoveddokument_navn: str,
     bilag_navn: str,
+    tillad_forskellige_oprettelsestidspunkter: bool = False,
 ) -> dict[str, Any]:
     """Kontrollerer de fastlåste dokumentmetadata før Digital Post.
 
@@ -1367,7 +1403,10 @@ def _valider_valgte_dokumenter_foer_afsendelse(
             "Dokumenternes created-tidspunkter bruger forskellige "
             "tidszoneformater. Kan ikke sammenligne sikkert."
         ) from error
-    if forskel > timedelta(seconds=maks_sekunder):
+    if (
+        not tillad_forskellige_oprettelsestidspunkter
+        and forskel > timedelta(seconds=maks_sekunder)
+    ):
         raise WorkItemError(
             "Dokumenternes created-tidspunkter ligger for langt fra hinanden. "
             f"Skade-id: {skade_id}."
